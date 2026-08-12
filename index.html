@@ -15,6 +15,7 @@
       --text: #ffffff;
       --text-dim: #90a0b0;
       --success: #00e676;
+      --warning: #ffd600;
     }
 
     * {
@@ -52,6 +53,27 @@
       padding: 24px;
       border: 1px solid #282c34;
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+
+    .https-warning {
+      background: rgba(255, 214, 0, 0.15);
+      border: 1px solid var(--warning);
+      border-radius: 12px;
+      padding: 16px;
+      color: #fff;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .https-warning h3 {
+      color: var(--warning);
+      font-size: 0.95rem;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     h1 {
@@ -93,25 +115,10 @@
       gap: 8px;
     }
 
-    .btn-primary {
-      background: var(--accent);
-      color: #000;
-    }
-
-    .btn-secondary {
-      background: #2a2f3a;
-      color: var(--text);
-    }
-
-    .btn-success {
-      background: var(--success);
-      color: #000;
-    }
-
-    .btn-danger {
-      background: var(--accent-danger);
-      color: #fff;
-    }
+    .btn-primary { background: var(--accent); color: #000; }
+    .btn-secondary { background: #2a2f3a; color: var(--text); }
+    .btn-success { background: var(--success); color: #000; }
+    .btn-danger { background: var(--accent-danger); color: #fff; }
 
     .btn:active {
       transform: scale(0.97);
@@ -147,9 +154,7 @@
       outline: none;
     }
 
-    input[type="text"]:focus {
-      border-color: var(--accent);
-    }
+    input[type="text"]:focus { border-color: var(--accent); }
 
     .permission-box {
       background: #101216;
@@ -183,10 +188,7 @@
       font-size: 0.9rem;
     }
 
-    .slider-value {
-      color: var(--accent);
-      font-weight: bold;
-    }
+    .slider-value { color: var(--accent); font-weight: bold; }
 
     input[type="range"] {
       width: 100%;
@@ -234,10 +236,7 @@
       color: var(--text-dim);
     }
 
-    .device-count-badge span {
-      color: var(--accent);
-      font-weight: bold;
-    }
+    .device-count-badge span { color: var(--accent); font-weight: bold; }
 
     .status-msg {
       font-size: 0.9rem;
@@ -259,10 +258,7 @@
       transition: opacity 0.02s ease-out;
     }
 
-    .flasher-active-screen {
-      text-align: center;
-      padding: 40px 20px;
-    }
+    .flasher-active-screen { text-align: center; padding: 40px 20px; }
 
     .pulse-ring {
       width: 80px;
@@ -295,6 +291,18 @@
     <h1>📸 PAPARAZZI SYNC</h1>
     <p class="subtitle">Multi-Phone Synchronized Flash Storm</p>
 
+    <!-- HTTPS WARNING BANNER -->
+    <div id="banner-http-warning" class="https-warning">
+      <h3>⚠️ HTTPS Required for Mobile Flashlight</h3>
+      Mobile browsers (Chrome, Edge, Samsung Internet) <b>auto-deny camera permission</b> when opened over unencrypted <code>http://</code> local IPs.
+      <br><br>
+      <b>Fix options:</b>
+      <ul style="margin-left: 18px; margin-top: 6px;">
+        <li>Host on <b>https://</b> (GitHub Pages, Netlify, Vercel)</li>
+        <li>Use <b>ngrok</b> tunnel: <code>ngrok http 8000</code></li>
+      </ul>
+    </div>
+
     <!-- ROLE SELECTION -->
     <div id="view-role-select" class="card">
       <p style="text-align: center; margin-bottom: 16px; font-weight: 600;">Choose device role:</p>
@@ -306,17 +314,17 @@
 
     <!-- FLASHER CONNECT SCREEN -->
     <div id="view-flasher-connect" class="card hidden">
-      
-      <!-- STEP 1: CAMERA PERMISSION BUTTON -->
       <div class="permission-box">
         <label>Step 1: Camera & Torch Access</label>
         <button id="btn-request-cam" class="btn btn-primary" style="margin-top: 10px; width: 100%;" onclick="requestCameraPermission()">
           📷 Enable Camera & Flashlight
         </button>
+        <button id="btn-test-torch" class="btn btn-secondary hidden" style="margin-top: 8px; width: 100%; font-size: 0.85rem;" onclick="testTorchHardware()">
+          ⚡ Test LED Torch Flash
+        </button>
         <div id="cam-status-text" class="permission-status pending">Permission required to flash LED</div>
       </div>
 
-      <!-- STEP 2: ROOM CODE INPUT -->
       <div class="input-group">
         <label>Step 2: Enter 4-Digit Room Code</label>
         <input type="text" id="input-room-code" placeholder="8492" maxlength="4" pattern="[0-9]*" inputmode="numeric">
@@ -369,7 +377,6 @@
         <input type="range" id="slider-duration" min="30" max="300" value="80" step="10" oninput="document.getElementById('val-duration').innerText = this.value + ' ms'">
       </div>
 
-      <!-- CONTROLLER ACTIONS -->
       <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
         <button id="btn-toggle-spam" class="btn btn-primary" onclick="togglePaparazziSpam()">📸 START PAPARAZZI STORM</button>
         <button class="btn btn-secondary" onclick="triggerBurstAll()">⚡ ALL FLASH BURST</button>
@@ -380,6 +387,14 @@
   </div>
 
   <script>
+    // --- CHECK SECURE CONTEXT (HTTPS) ON LOAD ---
+    window.addEventListener('DOMContentLoaded', () => {
+      const isSecure = window.isSecureContext || window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (!isSecure) {
+        document.getElementById('banner-http-warning').style.display = 'block';
+      }
+    });
+
     // --- PEERJS & STUN SERVER CONFIGURATION ---
     const peerConfig = {
       config: {
@@ -401,6 +416,7 @@
     let mediaStream = null;
     let videoTrack = null;
     let cameraGranted = false;
+    let hasTorchCapability = false;
 
     function showView(viewId) {
       document.querySelectorAll('.container > div').forEach(el => el.classList.add('hidden'));
@@ -410,19 +426,25 @@
     function showRoleSelect() { showView('view-role-select'); }
     function showFlasherConnect() { showView('view-flasher-connect'); }
 
-    // --- CAMERA PERMISSION REQUEST & KEEPALIVE ---
+    // --- ADVANCED CAMERA & REAR TORCH DISCOVERY ---
     async function requestCameraPermission() {
       const statusText = document.getElementById('cam-status-text');
       const camBtn = document.getElementById('btn-request-cam');
-      statusText.innerText = "Prompting for camera access...";
 
-      const constraintOptions = [
+      if (!window.isSecureContext && location.protocol !== 'https:' && location.hostname !== 'localhost') {
+        alert("Camera permission is blocked on http:// connections!\n\nPlease open this website over https:// (e.g., via GitHub Pages, Netlify, or ngrok).");
+      }
+
+      statusText.innerText = "Accessing rear camera...";
+
+      const constraintsList = [
+        { video: { facingMode: { exact: "environment" } } },
         { video: { facingMode: { ideal: "environment" } } },
         { video: { facingMode: "environment" } },
         { video: true }
       ];
 
-      for (const constraint of constraintOptions) {
+      for (const constraint of constraintsList) {
         try {
           mediaStream = await navigator.mediaDevices.getUserMedia(constraint);
           if (mediaStream) break;
@@ -431,25 +453,60 @@
         }
       }
 
+      if (!mediaStream && navigator.mediaDevices.enumerateDevices) {
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const videoDevices = devices.filter(d => d.kind === 'videoinput');
+          const backCam = videoDevices.find(d => d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('rear')) || videoDevices[videoDevices.length - 1];
+          if (backCam) {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: backCam.deviceId } } });
+          }
+        } catch (e) {
+          console.warn("Enumerate devices fallback failed:", e);
+        }
+      }
+
       if (mediaStream) {
         videoTrack = mediaStream.getVideoTracks()[0];
         cameraGranted = true;
 
-        // Keep camera stream active in background using hidden video element
         const keepaliveVideo = document.getElementById('camera-keepalive');
         keepaliveVideo.srcObject = mediaStream;
         keepaliveVideo.play().catch(() => {});
 
-        statusText.innerText = "✓ Camera & Flashlight Permission Granted!";
-        statusText.className = "permission-status granted";
-        camBtn.innerText = "✓ Camera Active";
-        camBtn.className = "btn btn-success";
+        const capabilities = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+        hasTorchCapability = !!capabilities.torch;
+
+        if (hasTorchCapability) {
+          statusText.innerText = "✓ Hardware Flashlight LED Ready!";
+          statusText.className = "permission-status granted";
+          camBtn.innerText = "✓ LED Flashlight Active";
+          camBtn.className = "btn btn-success";
+          document.getElementById('btn-test-torch').classList.remove('hidden');
+        } else {
+          statusText.innerText = "✓ Camera Active (Screen Flash Fallback Active)";
+          statusText.className = "permission-status granted";
+          camBtn.innerText = "✓ Screen Flash Ready";
+          camBtn.className = "btn btn-success";
+        }
 
         const connBtn = document.getElementById('btn-connect-flasher');
         connBtn.className = "btn btn-primary";
       } else {
-        statusText.innerText = "❌ Permission denied or camera unavailable. Screen-flash fallback will be used.";
+        statusText.innerText = "❌ Permission denied/blocked. (Requires HTTPS on mobile)";
         statusText.className = "permission-status failed";
+      }
+    }
+
+    async function testTorchHardware() {
+      if (!videoTrack) return;
+      try {
+        await videoTrack.applyConstraints({ advanced: [{ torch: true }] });
+        setTimeout(async () => {
+          await videoTrack.applyConstraints({ advanced: [{ torch: false }] });
+        }, 300);
+      } catch (e) {
+        alert("Torch toggle error: " + e.message);
       }
     }
 
@@ -576,6 +633,12 @@
 
         conn.on('open', () => {
           showView('view-flasher-active');
+          const badge = document.getElementById('torch-support-badge');
+          if (hasTorchCapability) {
+            badge.innerText = "⚡ Hardware LED Flashlight Active";
+          } else {
+            badge.innerText = "💡 Screen-Flash Fallback Active";
+          }
         });
 
         conn.on('data', (data) => {
@@ -601,7 +664,9 @@
       overlay.style.opacity = '1';
 
       if (videoTrack) {
-        videoTrack.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {});
+        videoTrack.applyConstraints({ advanced: [{ torch: true }] }).catch((e) => {
+          console.warn("Hardware torch trigger failed:", e);
+        });
       }
 
       setTimeout(() => {
