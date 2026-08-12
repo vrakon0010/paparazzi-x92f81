@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Paparazzi Flash Sync</title>
+  <!-- PeerJS Library -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d0f12;
+      --card-bg: #181b20;
+      --accent: #00e5ff;
+      --accent-danger: #ff0055;
+      --text: #ffffff;
+      --text-dim: #90a0b0;
+      --success: #00e676;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 16px;
+      padding: 24px;
+      border: 1px solid #282c34;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      text-align: center;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    p.subtitle {
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      margin-bottom: 20px;
+    }
+
+    .role-selection {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 16px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+    }
+
+    .btn-secondary {
+      background: #2a2f3a;
+      color: var(--text);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #000;
+    }
+
+    .btn-danger {
+      background: var(--accent-danger);
+      color: #fff;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+      opacity: 0.9;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 16px;
+      border-radius: 12px;
+      border: 2px solid #2a2f3a;
+      background: #101216;
+      color: #fff;
+      font-size: 1.5rem;
+      text-align: center;
+      letter-spacing: 4px;
+      font-weight: bold;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .permission-box {
+      background: #101216;
+      border: 1px solid #2a2f3a;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .permission-status {
+      font-size: 0.85rem;
+      font-weight: bold;
+      margin-top: 8px;
+    }
+
+    .permission-status.granted { color: var(--success); }
+    .permission-status.pending { color: var(--accent); }
+    .permission-status.failed { color: var(--accent-danger); }
+
+    .slider-container {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+    }
+
+    .slider-value {
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: #2a2f3a;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(0,229,255,0.5);
+    }
+
+    .room-code-display {
+      background: #101216;
+      border: 2px dashed var(--accent);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .room-code-number {
+      font-size: 2.8rem;
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: var(--accent);
+      margin: 4px 0;
+    }
+
+    .device-count-badge {
+      display: inline-block;
+      background: #2a2f3a;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-dim);
+    }
+
+    .device-count-badge span {
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    .status-msg {
+      font-size: 0.9rem;
+      text-align: center;
+      color: var(--text-dim);
+      margin-top: 10px;
+    }
+
+    #flash-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 9999;
+      transition: opacity 0.02s ease-out;
+    }
+
+    .flasher-active-screen {
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    .pulse-ring {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin: 20px auto;
+      box-shadow: 0 0 0 rgba(0, 229, 255, 0.4);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(0, 229, 255, 0.7); }
+      70% { box-shadow: 0 0 0 25px rgba(0, 229, 255, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 229, 255, 0); }
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Hidden Video Element to Keep Camera Stream Active in Background -->
+  <video id="camera-keepalive" autoplay playsinline muted style="display:none;"></video>
+
+  <!-- Fullscreen Flash Overlay -->
+  <div id="flash-overlay"></div>
+
+  <div class="container">
+    <h1>📸 PAPARAZZI SYNC</h1>
+    <p class="subtitle">Multi-Phone Synchronized Flash Storm</p>
+
+    <!-- ROLE SELECTION -->
+    <div id="view-role-select" class="card">
+      <p style="text-align: center; margin-bottom: 16px; font-weight: 600;">Choose device role:</p>
+      <div class="role-selection">
+        <button class="btn btn-primary" onclick="initController()">🎮 Controller</button>
+        <button class="btn btn-secondary" onclick="showFlasherConnect()">⚡ Flasher Device</button>
+      </div>
+    </div>
+
+    <!-- FLASHER CONNECT SCREEN -->
+    <div id="view-flasher-connect" class="card hidden">
+      
+      <!-- STEP 1: CAMERA PERMISSION BUTTON -->
+      <div class="permission-box">
+        <label>Step 1: Camera & Torch Access</label>
+        <button id="btn-request-cam" class="btn btn-primary" style="margin-top: 10px; width: 100%;" onclick="requestCameraPermission()">
+          📷 Enable Camera & Flashlight
+        </button>
+        <div id="cam-status-text" class="permission-status pending">Permission required to flash LED</div>
+      </div>
+
+      <!-- STEP 2: ROOM CODE INPUT -->
+      <div class="input-group">
+        <label>Step 2: Enter 4-Digit Room Code</label>
+        <input type="text" id="input-room-code" placeholder="8492" maxlength="4" pattern="[0-9]*" inputmode="numeric">
+      </div>
+
+      <button id="btn-connect-flasher" class="btn btn-secondary" style="width: 100%;" onclick="connectFlasher()">⚡ Connect to Controller</button>
+      <button class="btn btn-secondary" style="margin-top: 10px; width: 100%;" onclick="showRoleSelect()">Back</button>
+      <div id="flasher-status" class="status-msg"></div>
+    </div>
+
+    <!-- FLASHER ACTIVE SCREEN -->
+    <div id="view-flasher-active" class="card hidden flasher-active-screen">
+      <div class="pulse-ring"></div>
+      <h2>READY TO FLASH</h2>
+      <p class="subtitle" style="margin-top: 8px;">Keep browser open. Controller is in charge.</p>
+      <div id="torch-support-badge" style="font-size: 0.85rem; color: var(--accent); margin-top: 12px; font-weight: bold;">Camera Stream Active</div>
+      <button class="btn btn-secondary" style="margin-top: 24px; width: 100%;" onclick="disconnectFlasher()">Disconnect</button>
+    </div>
+
+    <!-- CONTROLLER DASHBOARD -->
+    <div id="view-controller" class="card hidden">
+      <div class="room-code-display">
+        <label>ROOM CODE</label>
+        <div class="room-code-number" id="display-room-code">----</div>
+        <div class="device-count-badge">Connected Flashers: <span id="connected-count">0</span></div>
+      </div>
+
+      <!-- CONTROLLER SLIDERS -->
+      <div class="slider-container">
+        <div class="slider-header">
+          <label>Flash Intensity (Brightness)</label>
+          <span class="slider-value" id="val-intensity">100%</span>
+        </div>
+        <input type="range" id="slider-intensity" min="10" max="100" value="100" oninput="updateIntensity(this.value)">
+      </div>
+
+      <div class="slider-container">
+        <div class="slider-header">
+          <label>Flash Frequency / Speed</label>
+          <span class="slider-value" id="val-speed">150 ms</span>
+        </div>
+        <input type="range" id="slider-speed" min="50" max="800" value="150" step="10" oninput="document.getElementById('val-speed').innerText = this.value + ' ms'">
+      </div>
+
+      <div class="slider-container">
+        <div class="slider-header">
+          <label>Flash Duration</label>
+          <span class="slider-value" id="val-duration">80 ms</span>
+        </div>
+        <input type="range" id="slider-duration" min="30" max="300" value="80" step="10" oninput="document.getElementById('val-duration').innerText = this.value + ' ms'">
+      </div>
+
+      <!-- CONTROLLER ACTIONS -->
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+        <button id="btn-toggle-spam" class="btn btn-primary" onclick="togglePaparazziSpam()">📸 START PAPARAZZI STORM</button>
+        <button class="btn btn-secondary" onclick="triggerBurstAll()">⚡ ALL FLASH BURST</button>
+      </div>
+
+      <div id="controller-status" class="status-msg">Initializing PeerJS...</div>
+    </div>
+  </div>
+
+  <script>
+    // --- PEERJS & STUN SERVER CONFIGURATION ---
+    const peerConfig = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    let peer = null;
+    let connections = [];
+    let isController = false;
+    let roomCode = "";
+    let isSpamming = false;
+    let spamTimer = null;
+    let currentIntensity = 100;
+
+    let mediaStream = null;
+    let videoTrack = null;
+    let cameraGranted = false;
+
+    function showView(viewId) {
+      document.querySelectorAll('.container > div').forEach(el => el.classList.add('hidden'));
+      document.getElementById(viewId).classList.remove('hidden');
+    }
+
+    function showRoleSelect() { showView('view-role-select'); }
+    function showFlasherConnect() { showView('view-flasher-connect'); }
+
+    // --- CAMERA PERMISSION REQUEST & KEEPALIVE ---
+    async function requestCameraPermission() {
+      const statusText = document.getElementById('cam-status-text');
+      const camBtn = document.getElementById('btn-request-cam');
+      statusText.innerText = "Prompting for camera access...";
+
+      const constraintOptions = [
+        { video: { facingMode: { ideal: "environment" } } },
+        { video: { facingMode: "environment" } },
+        { video: true }
+      ];
+
+      for (const constraint of constraintOptions) {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia(constraint);
+          if (mediaStream) break;
+        } catch (err) {
+          console.warn("Constraint attempt failed:", constraint, err);
+        }
+      }
+
+      if (mediaStream) {
+        videoTrack = mediaStream.getVideoTracks()[0];
+        cameraGranted = true;
+
+        // Keep camera stream active in background using hidden video element
+        const keepaliveVideo = document.getElementById('camera-keepalive');
+        keepaliveVideo.srcObject = mediaStream;
+        keepaliveVideo.play().catch(() => {});
+
+        statusText.innerText = "✓ Camera & Flashlight Permission Granted!";
+        statusText.className = "permission-status granted";
+        camBtn.innerText = "✓ Camera Active";
+        camBtn.className = "btn btn-success";
+
+        const connBtn = document.getElementById('btn-connect-flasher');
+        connBtn.className = "btn btn-primary";
+      } else {
+        statusText.innerText = "❌ Permission denied or camera unavailable. Screen-flash fallback will be used.";
+        statusText.className = "permission-status failed";
+      }
+    }
+
+    // --- CONTROLLER LOGIC ---
+    function initController() {
+      isController = true;
+      showView('view-controller');
+      
+      roomCode = Math.floor(1000 + Math.random() * 9000).toString();
+      document.getElementById('display-room-code').innerText = roomCode;
+
+      const peerId = 'paparazzi-room-' + roomCode;
+      document.getElementById('controller-status').innerText = "Connecting to PeerJS network...";
+
+      peer = new Peer(peerId, peerConfig);
+
+      peer.on('open', () => {
+        document.getElementById('controller-status').innerText = "Ready! Have phones connect to room " + roomCode;
+      });
+
+      peer.on('connection', (conn) => {
+        connections.push(conn);
+        updateConnectedCount();
+
+        conn.on('close', () => {
+          connections = connections.filter(c => c !== conn);
+          updateConnectedCount();
+        });
+        conn.on('error', () => {
+          connections = connections.filter(c => c !== conn);
+          updateConnectedCount();
+        });
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('controller-status').innerText = "Peer Error: " + err.type;
+      });
+    }
+
+    function updateConnectedCount() {
+      document.getElementById('connected-count').innerText = connections.length;
+    }
+
+    function updateIntensity(val) {
+      currentIntensity = parseInt(val);
+      document.getElementById('val-intensity').innerText = val + '%';
+    }
+
+    function broadcastCommand(cmdObj) {
+      connections.forEach(conn => {
+        if (conn.open) conn.send(cmdObj);
+      });
+    }
+
+    function sendFlashToRandomFlasher(duration, intensity) {
+      if (connections.length === 0) return;
+      const count = Math.min(connections.length, Math.random() > 0.6 ? 2 : 1);
+      const shuffled = [...connections].sort(() => 0.5 - Math.random());
+      
+      for (let i = 0; i < count; i++) {
+        if (shuffled[i] && shuffled[i].open) {
+          shuffled[i].send({ type: 'FLASH', duration, intensity });
+        }
+      }
+    }
+
+    function togglePaparazziSpam() {
+      const btn = document.getElementById('btn-toggle-spam');
+      if (isSpamming) {
+        isSpamming = false;
+        clearTimeout(spamTimer);
+        btn.innerText = "📸 START PAPARAZZI STORM";
+        btn.classList.remove('btn-danger');
+        btn.classList.add('btn-primary');
+      } else {
+        if (connections.length === 0) {
+          alert("No flasher phones connected yet! Connect other devices to room " + roomCode);
+        }
+        isSpamming = true;
+        btn.innerText = "🛑 STOP PAPARAZZI STORM";
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-danger');
+        runPaparazziLoop();
+      }
+    }
+
+    function runPaparazziLoop() {
+      if (!isSpamming) return;
+
+      const baseSpeed = parseInt(document.getElementById('slider-speed').value);
+      const duration = parseInt(document.getElementById('slider-duration').value);
+
+      sendFlashToRandomFlasher(duration, currentIntensity);
+
+      const jitteredDelay = Math.max(30, baseSpeed * (0.5 + Math.random() * 0.8));
+      spamTimer = setTimeout(runPaparazziLoop, jitteredDelay);
+    }
+
+    function triggerBurstAll() {
+      const duration = parseInt(document.getElementById('slider-duration').value);
+      broadcastCommand({ type: 'FLASH', duration, intensity: currentIntensity });
+    }
+
+    // --- FLASHER LOGIC ---
+    async function connectFlasher() {
+      const code = document.getElementById('input-room-code').value.trim();
+      if (!code || code.length !== 4) {
+        alert("Please enter a valid 4-digit Room Code");
+        return;
+      }
+
+      if (!cameraGranted) {
+        await requestCameraPermission();
+      }
+
+      const statusEl = document.getElementById('flasher-status');
+      statusEl.innerText = "Connecting to room " + code + "...";
+
+      peer = new Peer(peerConfig);
+
+      peer.on('open', () => {
+        const targetPeerId = 'paparazzi-room-' + code;
+        const conn = peer.connect(targetPeerId);
+
+        conn.on('open', () => {
+          showView('view-flasher-active');
+        });
+
+        conn.on('data', (data) => {
+          if (data && data.type === 'FLASH') {
+            executeFlash(data.duration || 80, data.intensity || 100);
+          }
+        });
+
+        conn.on('close', () => {
+          alert("Disconnected from Controller.");
+          showRoleSelect();
+        });
+      });
+
+      peer.on('error', (err) => {
+        statusEl.innerText = "Connection failed: " + err.type;
+      });
+    }
+
+    function executeFlash(duration, intensity) {
+      const overlay = document.getElementById('flash-overlay');
+      overlay.style.backgroundColor = `rgba(255, 255, 255, ${intensity / 100})`;
+      overlay.style.opacity = '1';
+
+      if (videoTrack) {
+        videoTrack.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {});
+      }
+
+      setTimeout(() => {
+        overlay.style.opacity = '0';
+        if (videoTrack) {
+          videoTrack.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+        }
+      }, duration);
+    }
+
+    function disconnectFlasher() {
+      if (peer) peer.destroy();
+      if (videoTrack) videoTrack.stop();
+      cameraGranted = false;
+      showRoleSelect();
+    }
+  </script>
+</body>
+</html>
