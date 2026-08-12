@@ -175,6 +175,21 @@
     .permission-status.pending { color: var(--accent); }
     .permission-status.failed { color: var(--accent-danger); }
 
+    .debug-console {
+      background: #000;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: #00ff66;
+      text-align: left;
+      max-height: 140px;
+      overflow-y: auto;
+      margin-top: 12px;
+      word-break: break-all;
+    }
+
     .slider-container {
       display: flex;
       flex-direction: column;
@@ -319,10 +334,13 @@
         <button id="btn-request-cam" class="btn btn-primary" style="margin-top: 10px; width: 100%;" onclick="requestCameraPermission()">
           📷 Enable Camera & Flashlight
         </button>
-        <button id="btn-test-torch" class="btn btn-secondary hidden" style="margin-top: 8px; width: 100%; font-size: 0.85rem;" onclick="testTorchHardware()">
-          ⚡ Test LED Torch Flash
+        <button id="btn-test-torch" class="btn btn-secondary" style="margin-top: 8px; width: 100%; font-size: 0.85rem;" onclick="testTorchHardware()">
+          ⚡ Force Test Physical LED Flash
         </button>
         <div id="cam-status-text" class="permission-status pending">Permission required to flash LED</div>
+        
+        <!-- DIAGNOSTIC CONSOLE LOG BOX -->
+        <div id="diag-console" class="debug-console">System logs will appear here...</div>
       </div>
 
       <div class="input-group">
@@ -387,12 +405,23 @@
   </div>
 
   <script>
+    function logDiag(msg) {
+      console.log(msg);
+      const c = document.getElementById('diag-console');
+      if (c) {
+        c.innerText += "\n> " + msg;
+        c.scrollTop = c.scrollHeight;
+      }
+    }
+
     // --- CHECK SECURE CONTEXT (HTTPS) ON LOAD ---
     window.addEventListener('DOMContentLoaded', () => {
       const isSecure = window.isSecureContext || window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
       if (!isSecure) {
         document.getElementById('banner-http-warning').style.display = 'block';
       }
+      logDiag("UA: " + navigator.userAgent.substring(0, 45));
+      logDiag("Secure Context: " + isSecure);
     });
 
     // --- PEERJS & STUN SERVER CONFIGURATION ---
@@ -431,11 +460,7 @@
       const statusText = document.getElementById('cam-status-text');
       const camBtn = document.getElementById('btn-request-cam');
 
-      if (!window.isSecureContext && location.protocol !== 'https:' && location.hostname !== 'localhost') {
-        alert("Camera permission is blocked on http:// connections!\n\nPlease open this website over https:// (e.g., via GitHub Pages, Netlify, or ngrok).");
-      }
-
-      statusText.innerText = "Accessing rear camera...";
+      logDiag("Requesting camera...");
 
       const constraintsList = [
         { video: { facingMode: { exact: "environment" } } },
@@ -447,9 +472,12 @@
       for (const constraint of constraintsList) {
         try {
           mediaStream = await navigator.mediaDevices.getUserMedia(constraint);
-          if (mediaStream) break;
+          if (mediaStream) {
+            logDiag("Camera acquired: " + JSON.stringify(constraint));
+            break;
+          }
         } catch (err) {
-          console.warn("Constraint attempt failed:", constraint, err);
+          logDiag("Constraint failed: " + err.name);
         }
       }
 
@@ -457,12 +485,13 @@
         try {
           const devices = await navigator.mediaDevices.enumerateDevices();
           const videoDevices = devices.filter(d => d.kind === 'videoinput');
+          logDiag("Found " + videoDevices.length + " video input devices");
           const backCam = videoDevices.find(d => d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('rear')) || videoDevices[videoDevices.length - 1];
           if (backCam) {
             mediaStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: backCam.deviceId } } });
           }
         } catch (e) {
-          console.warn("Enumerate devices fallback failed:", e);
+          logDiag("Enumerate devices failed: " + e.message);
         }
       }
 
@@ -470,43 +499,58 @@
         videoTrack = mediaStream.getVideoTracks()[0];
         cameraGranted = true;
 
+        logDiag("Track label: " + videoTrack.label);
+
         const keepaliveVideo = document.getElementById('camera-keepalive');
         keepaliveVideo.srcObject = mediaStream;
         keepaliveVideo.play().catch(() => {});
 
         const capabilities = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+        logDiag("Capabilities keys: " + Object.keys(capabilities).join(", "));
+        
         hasTorchCapability = !!capabilities.torch;
+        logDiag("hasTorchCapability: " + hasTorchCapability);
 
         if (hasTorchCapability) {
           statusText.innerText = "✓ Hardware Flashlight LED Ready!";
           statusText.className = "permission-status granted";
           camBtn.innerText = "✓ LED Flashlight Active";
           camBtn.className = "btn btn-success";
-          document.getElementById('btn-test-torch').classList.remove('hidden');
         } else {
           statusText.innerText = "✓ Camera Active (Screen Flash Fallback Active)";
           statusText.className = "permission-status granted";
           camBtn.innerText = "✓ Screen Flash Ready";
           camBtn.className = "btn btn-success";
+          logDiag("Note: Browser reports no 'torch' capability for this track.");
         }
 
         const connBtn = document.getElementById('btn-connect-flasher');
         connBtn.className = "btn btn-primary";
       } else {
-        statusText.innerText = "❌ Permission denied/blocked. (Requires HTTPS on mobile)";
+        statusText.innerText = "❌ Permission denied or failed to open camera.";
         statusText.className = "permission-status failed";
+        logDiag("Failed to open any camera track.");
       }
     }
 
     async function testTorchHardware() {
-      if (!videoTrack) return;
+      logDiag("Testing torch trigger...");
+      if (!videoTrack) {
+        logDiag("Error: No videoTrack loaded! Tap 'Enable Camera' first.");
+        alert("Please tap 'Enable Camera & Flashlight' first!");
+        return;
+      }
+
       try {
+        logDiag("Attempting applyConstraints torch: true");
         await videoTrack.applyConstraints({ advanced: [{ torch: true }] });
+        logDiag("SUCCESS: Torch turned ON");
         setTimeout(async () => {
           await videoTrack.applyConstraints({ advanced: [{ torch: false }] });
-        }, 300);
+          logDiag("SUCCESS: Torch turned OFF");
+        }, 500);
       } catch (e) {
-        alert("Torch toggle error: " + e.message);
+        logDiag("ERROR applyConstraints: " + e.name + " - " + e.message);
       }
     }
 
